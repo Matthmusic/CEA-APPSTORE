@@ -5,6 +5,11 @@ Toutes les modifications notables de ce projet seront documentées dans ce fichi
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
+## [0.3.3] - 2026-12-21
+
+### Added
+- Interphone CEA ajouté au catalogue : dépôt `INTERPHONE-CEA`, fiche `cea-app.json` (interphone du bureau, surcouche Mumble).
+
 ## [0.3.2] - 2026-11-27
 
 ### Added

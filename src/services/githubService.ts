@@ -27,6 +27,7 @@ const REPOS_TO_SCAN = [
   'RACKULA',
   'NEXUS',
   'nodial_release', // nodial (successeur de TONTONKAD) : dépôt public des installeurs et de la fiche cea-app.json
+  'INTERPHONE-CEA', // Interphone CEA : interphone du bureau (surcouche Mumble), fiche cea-app.json + installeurs
 ]
 
 // Fallback: Liste des apps connues (si pas de cea-app.json)
