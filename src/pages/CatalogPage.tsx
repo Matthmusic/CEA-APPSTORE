@@ -5,6 +5,7 @@ import type { AppWithStatus } from '../types'
 import AppCard from '../components/AppCard'
 import EmptyState from '../components/EmptyState'
 import ceaLogo from '../img/CEA-APPSTOREBLANC.svg'
+import { isArchivedApp } from '../config/archives'
 
 interface CatalogPageProps {
   onReportTicket?: (app: AppWithStatus) => void
@@ -29,6 +30,10 @@ export default function CatalogPage({ onRefreshAttentionChange, onReportTicket }
   const [draggedId, setDraggedId] = useState<string | null>(null)
   const [dragOverId, setDragOverId] = useState<string | null>(null)
 
+  // Les applications archivées sont rangées en bas, hors de la grille principale.
+  const activeApps = filteredApps.filter((a) => !isArchivedApp(a.id))
+  const archivedApps = filteredApps.filter((a) => isArchivedApp(a.id))
+
   const canDrag = filter === 'all' && searchQuery.trim() === ''
 
   const handleDragStart = (id: string) => setDraggedId(id)
@@ -48,7 +53,7 @@ export default function CatalogPage({ onRefreshAttentionChange, onReportTicket }
       handleDragEnd()
       return
     }
-    const currentOrder = filteredApps.map(a => a.id)
+    const currentOrder = activeApps.map(a => a.id)
     const fromIndex = currentOrder.indexOf(draggedId)
     const toIndex = currentOrder.indexOf(targetId)
     const newOrder = [...currentOrder]
@@ -134,7 +139,7 @@ export default function CatalogPage({ onRefreshAttentionChange, onReportTicket }
               <>
                 <div className="mb-4 flex items-center justify-center gap-4">
                   <div className="text-sm text-gray-400 font-medium">
-                    {filteredApps.length} application{filteredApps.length > 1 ? 's' : ''} disponible{filteredApps.length > 1 ? 's' : ''}
+                    {activeApps.length} application{activeApps.length > 1 ? 's' : ''} disponible{activeApps.length > 1 ? 's' : ''}
                   </div>
                   <button
                     onClick={handleRefresh}
@@ -160,7 +165,7 @@ export default function CatalogPage({ onRefreshAttentionChange, onReportTicket }
                   </div>
                 )}
                 <div className="grid grid-cols-5 gap-6 mx-auto">
-                  {filteredApps.map((app) => (
+                  {activeApps.map((app) => (
                     <AppCard
                       key={app.id}
                       app={app}
@@ -177,6 +182,34 @@ export default function CatalogPage({ onRefreshAttentionChange, onReportTicket }
                     />
                   ))}
                 </div>
+                {archivedApps.length > 0 && (
+                  <section className="mt-10 pt-6 border-t border-dark-border" aria-label="Archives">
+                    <div className="mb-4 flex items-center justify-center gap-3">
+                      <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-500">Archives</h2>
+                      <span className="text-xs text-gray-600">
+                        {archivedApps.length} application{archivedApps.length > 1 ? 's' : ''} qui ne sont plus développées
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-5 gap-6 mx-auto opacity-70">
+                      {archivedApps.map((app) => (
+                        <AppCard
+                          key={app.id}
+                          app={app}
+                          onInstall={downloadAndInstallApp}
+                          onLaunch={launchInstalledApp}
+                          onReportTicket={onReportTicket}
+                          draggable={false}
+                          isDragging={false}
+                          isDragOver={false}
+                          onDragStart={() => {}}
+                          onDragOver={() => {}}
+                          onDragEnd={() => {}}
+                          onDrop={() => {}}
+                        />
+                      ))}
+                    </div>
+                  </section>
+                )}
               </>
             )}
           </>
