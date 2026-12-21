@@ -1,6 +1,6 @@
 {
   "name": "cea-appstore",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "description": "App Store interne pour les applications CEA",
   "main": "electron/main.cjs",
   "type": "commonjs",

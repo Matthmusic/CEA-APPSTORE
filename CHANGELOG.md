@@ -5,6 +5,14 @@ Toutes les modifications notables de ce projet seront documentées dans ce fichi
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
+## [0.3.4] - 2026-12-21
+
+### Added
+- Ocenac ajouté au catalogue : dépôt `ocenac_release` (installateur et fiche `cea-app.json`).
+
+### Changed
+- ListX et AutoNUM passent en bas du catalogue, dans une section « Archives ».
+
 ## [0.3.3] - 2026-12-21
 
 ### Added
