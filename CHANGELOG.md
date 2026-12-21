@@ -5,6 +5,13 @@ Toutes les modifications notables de ce projet seront documentées dans ce fichi
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
+## [0.3.6] - 2026-12-21
+
+### Fixed
+- Un échec d'installation ou de lancement masquait tout le catalogue (écran « Erreur » avec seulement « Réessayer ») : l'erreur s'affiche maintenant dans un bandeau refermable et le catalogue reste visible.
+- Messages d'échec compréhensibles (installation annulée ou application restée ouverte, autorisation Windows refusée, installateur arrêté brutalement par l'antivirus ou un téléchargement abîmé) au lieu d'un code brut comme 3221225477.
+- Téléchargement coupé détecté (taille différente de celle annoncée) : le fichier tronqué est supprimé au lieu d'être lancé.
+
 ## [0.3.5] - 2026-12-21
 
 ### Fixed

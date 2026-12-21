@@ -687,6 +687,12 @@ ipcMain.handle('download-app', async (event, downloadUrl, appName) => {
 
     return new Promise((resolve, reject) => {
       writer.on('finish', () => {
+        // Téléchargement coupé (réseau, antivirus) : un installateur tronqué plante au lancement
+        if (totalSize > 0 && downloadedSize !== totalSize) {
+          try { fs.unlinkSync(filePath) } catch { /* déjà supprimé */ }
+          resolve({ success: false, error: `Téléchargement incomplet (${Math.round(downloadedSize / 1048576)} Mo sur ${Math.round(totalSize / 1048576)} Mo). Réessayez.` })
+          return
+        }
         resolve({ success: true, filePath })
       })
       writer.on('error', (error) => {
@@ -702,6 +708,16 @@ ipcMain.handle('download-app', async (event, downloadUrl, appName) => {
     return { success: false, error: error.message }
   }
 })
+
+// Codes de sortie des installateurs traduits en langage courant
+function messageInstallation(code) {
+  const u = code >>> 0
+  if (u === 1 || u === 2) return "L'installation a été annulée, ou l'application était ouverte et n'a pas été fermée. Fermez-la et réessayez."
+  if (u === 1223) return "Windows a refusé l'autorisation d'installer (fenêtre « Autoriser cette application » refusée)."
+  if (u === 0xC0000005) return "L'installateur s'est arrêté brutalement (souvent l'antivirus qui bloque le fichier, ou un téléchargement abîmé). Réessayez ; si ça recommence, prévenez l'administrateur."
+  if (u === 0xC0000409 || u === 0xC0000374) return "L'installateur a planté. Réessayez ; si ça recommence, prévenez l'administrateur."
+  return 'Installation annulée ou échouée (code ' + code + ', 0x' + u.toString(16).toUpperCase() + ').'
+}
 
 ipcMain.handle('install-app', async (event, exePath) => {
   try {
@@ -729,7 +745,7 @@ ipcMain.handle('install-app', async (event, exePath) => {
           installer.once('error', reject)
           installer.once('exit', (code) => {
             if (code === 0 || code === 3010) resolve()
-            else reject(new Error('Installation annulée ou échouée (code ' + code + ').'))
+            else reject(new Error(messageInstallation(code)))
           })
         })
 

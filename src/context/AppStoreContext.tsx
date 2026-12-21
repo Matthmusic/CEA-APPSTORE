@@ -7,6 +7,9 @@ interface AppStoreContextType {
   apps: AppWithStatus[]
   loading: boolean
   error: string | null
+  // Échec d'installation d'une application : affiché en bandeau, le catalogue reste visible
+  installError: { appName: string; message: string } | null
+  clearInstallError: () => void
   filter: FilterType
   searchQuery: string
   setFilter: (filter: FilterType) => void
@@ -40,6 +43,7 @@ export function AppStoreProvider({ children }: AppStoreProviderProps) {
   useEffect(() => { appsRef.current = apps }, [apps])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [installError, setInstallError] = useState<{ appName: string; message: string } | null>(null)
   const [filter, setFilter] = useState<FilterType>('all')
   const [searchQuery, setSearchQuery] = useState('')
   const [appOrder, setAppOrder] = useState<string[]>(() => {
@@ -166,12 +170,12 @@ export function AppStoreProvider({ children }: AppStoreProviderProps) {
 
   async function downloadAndInstallApp(app: AppWithStatus) {
     if (!app.downloadUrl) {
-      setError('URL de téléchargement introuvable')
+      setInstallError({ appName: app.name, message: 'Installation impossible : URL de téléchargement introuvable.' })
       return
     }
 
     try {
-      setError(null)
+      setInstallError(null)
 
       // Mark as downloading
       setApps((prev) =>
@@ -217,7 +221,7 @@ export function AppStoreProvider({ children }: AppStoreProviderProps) {
       )
     } catch (err) {
       console.error('Error downloading/installing app:', err)
-      setError(`Erreur: ${(err as Error).message}`)
+      setInstallError({ appName: app.name, message: 'Installation impossible. ' + (err as Error).message })
 
       // Reset downloading state
       setApps((prev) =>
@@ -230,7 +234,7 @@ export function AppStoreProvider({ children }: AppStoreProviderProps) {
 
   async function launchInstalledApp(app: AppWithStatus) {
     try {
-      setError(null)
+      setInstallError(null)
       const result = await window.electronAPI.launchApp({
         id: app.id,
         name: app.name,
@@ -241,7 +245,7 @@ export function AppStoreProvider({ children }: AppStoreProviderProps) {
       }
     } catch (err) {
       console.error('Error launching app:', err)
-      setError(`Erreur: ${(err as Error).message}`)
+      setInstallError({ appName: app.name, message: 'Lancement impossible. ' + (err as Error).message })
     }
   }
 
@@ -277,6 +281,8 @@ export function AppStoreProvider({ children }: AppStoreProviderProps) {
     apps,
     loading,
     error,
+    installError,
+    clearInstallError: () => setInstallError(null),
     filter,
     searchQuery,
     setFilter,

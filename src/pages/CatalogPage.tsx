@@ -19,6 +19,8 @@ export default function CatalogPage({ onRefreshAttentionChange, onReportTicket }
     filteredApps,
     loading,
     error,
+    installError,
+    clearInstallError,
     filter,
     searchQuery,
     refreshCatalog,
@@ -123,6 +125,15 @@ export default function CatalogPage({ onRefreshAttentionChange, onReportTicket }
                 Réessayer
               </button>
             </div>
+          </div>
+        )}
+
+        {/* Échec d'installation ou de lancement : bandeau refermable, le catalogue reste affiché */}
+        {!loading && installError && (
+          <div role="alert" className="mb-4 mx-auto max-w-3xl flex items-start gap-3 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+            <AlertCircle size={18} className="shrink-0 mt-0.5 text-red-400" />
+            <span className="flex-1"><strong>{installError.appName} :</strong> {installError.message}</span>
+            <button onClick={clearInstallError} className="shrink-0 rounded px-2 py-0.5 text-red-200 hover:bg-red-500/20">Fermer</button>
           </div>
         )}
 
