@@ -1,56 +1,30 @@
-import { Octokit } from '@octokit/rest'
 import type { CeaAppManifest, AppInfo } from '../types'
 import { createDetectionConfig } from './detectionService'
 
-// Utilise un token GitHub si disponible pour augmenter la limite de rate (5000/h au lieu de 60/h)
-// Priorité : localStorage > .env (cohérent avec githubService.ts)
-const getGitHubToken = () =>
-  localStorage.getItem('github_token') || import.meta.env.VITE_GITHUB_TOKEN || undefined
-
-const octokit = new Octokit({
-  auth: getGitHubToken()
-})
+import { avecCache } from './cacheService'
 
 /**
- * Fetch cea-app.json from a GitHub repository
+ * Fetch cea-app.json from a GitHub repository.
+ * Lu sur raw.githubusercontent.com : ces lectures ne comptent pas dans la limite de l'API GitHub
+ * (60 appels par heure et par adresse IP sans jeton), contrairement à repos.getContent.
+ * Le dernier manifeste connu est gardé en cache et sert si le réseau ou GitHub échoue.
  */
 export async function fetchCeaAppManifest(
   owner: string,
   repo: string,
   branch: string = 'main'
 ): Promise<CeaAppManifest | null> {
-  try {
-    const { data } = await octokit.repos.getContent({
-      owner,
-      repo,
-      path: 'cea-app.json',
-      ref: branch,
-    })
-
-    // Vérifie que c'est un fichier (pas un dossier)
-    if ('content' in data && data.type === 'file') {
-      // Utilise atob() pour décoder base64 dans le navigateur au lieu de Buffer
-      // Enlève les retours à la ligne du contenu base64 de GitHub
-      const base64Content = data.content.replace(/\n/g, '')
-      const decodedContent = atob(base64Content)
-      // Décode l'UTF-8 correctement
-      const content = new TextDecoder('utf-8').decode(
-        new Uint8Array([...decodedContent].map(char => char.charCodeAt(0)))
-      )
-      const manifest: CeaAppManifest = JSON.parse(content)
-      return manifest
-    }
-
-    return null
-  } catch (error) {
-    // Fichier non trouvé ou erreur
-    if ((error as any).status === 404) {
-      console.warn(`cea-app.json not found in ${owner}/${repo}`)
+  const url = `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/cea-app.json`
+  const { data } = await avecCache<CeaAppManifest | null>(`manifest:${owner}/${repo}@${branch}`, 10 * 60 * 1000, async () => {
+    const reponse = await fetch(url, { cache: 'no-cache' })
+    if (reponse.status === 404) {
+      console.warn(`cea-app.json not found in ${owner}/${repo} (${branch})`)
       return null
     }
-    console.error(`Error fetching cea-app.json from ${owner}/${repo}:`, error)
-    throw error
-  }
+    if (!reponse.ok) throw new Error(`cea-app.json ${owner}/${repo} : HTTP ${reponse.status}`)
+    return (await reponse.json()) as CeaAppManifest
+  })
+  return data
 }
 
 /**

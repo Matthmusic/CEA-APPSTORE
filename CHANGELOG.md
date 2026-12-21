@@ -5,6 +5,16 @@ Toutes les modifications notables de ce projet seront documentées dans ce fichi
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
+## [0.3.5] - 2026-12-21
+
+### Fixed
+- Catalogue incomplet chez les utilisateurs : l'API GitHub est limitée à 60 appels par heure et par adresse IP sans jeton (partagée par tout le bureau) et le catalogue en faisait environ 36 à chaque chargement. Les fiches `cea-app.json` sont lues sur `raw.githubusercontent.com` (hors limite), un seul appel d'API par application (une liste de releases pour la stable, la bêta et les mises à jour), 12 appels au lieu de 36, mis en cache 5 minutes.
+- Dernier état connu (manifeste et releases) gardé dans le stockage local : si GitHub refuse ou si le réseau manque, le catalogue reste complet.
+- Releases inaccessibles : l'application reste installable avec la version et l'installateur de sa fiche `cea-app.json`.
+
+### Added
+- Bandeau d'avertissement quand le catalogue est partiel ou périmé (limite de requêtes GitHub, réseau).
+
 ## [0.3.4] - 2026-12-21
 
 ### Added

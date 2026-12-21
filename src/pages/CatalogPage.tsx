@@ -6,6 +6,7 @@ import AppCard from '../components/AppCard'
 import EmptyState from '../components/EmptyState'
 import ceaLogo from '../img/CEA-APPSTOREBLANC.svg'
 import { isArchivedApp } from '../config/archives'
+import { getCatalogWarning } from '../services/githubService'
 
 interface CatalogPageProps {
   onReportTicket?: (app: AppWithStatus) => void
@@ -122,6 +123,14 @@ export default function CatalogPage({ onRefreshAttentionChange, onReportTicket }
                 Réessayer
               </button>
             </div>
+          </div>
+        )}
+
+        {/* Avertissement : catalogue partiel ou périmé (limite de l'API GitHub, réseau) */}
+        {!loading && getCatalogWarning() && (
+          <div className="mb-4 mx-auto max-w-3xl flex items-center gap-3 rounded-lg border border-yellow-500/30 bg-yellow-500/10 px-4 py-3 text-sm text-yellow-200">
+            <AlertCircle size={18} className="shrink-0 text-yellow-400" />
+            <span>{getCatalogWarning()}</span>
           </div>
         )}
 

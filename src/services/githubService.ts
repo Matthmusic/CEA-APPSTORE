@@ -1,6 +1,7 @@
 import { Octokit } from '@octokit/rest'
 import type { AppInfo, GitHubRelease } from '../types'
 import { fetchCeaAppManifestAuto, manifestToAppInfo } from './ceaAppService'
+import { avecCache, estLimiteGitHub } from './cacheService'
 import { availableBetaVersion, installerAsset, selectRelease, shouldProposeUpdate, type ReleaseChannel } from './releasePolicy'
 
 // Utilise un token GitHub si disponible pour augmenter la limite de rate (5000/h au lieu de 60/h)
@@ -91,36 +92,46 @@ const KNOWN_APPS = [
   },
 ]
 
-const releaseCache = new Map<string, { expires: number; request: Promise<GitHubRelease[]> }>()
+// Un seul appel d'API par application : la liste des 30 dernières releases sert à la fois pour la version
+// stable, la bêta et la vérification de mise à jour. Gardée 5 minutes en mémoire et en cache persistant
+// (dernier état connu si GitHub refuse : limite de 60 appels par heure et par adresse IP sans jeton).
+const releaseEnCours = new Map<string, { expires: number; request: Promise<GitHubRelease[]> }>()
+
+// Message d'avertissement du dernier chargement du catalogue (cache périmé, limite GitHub atteinte).
+let avertissementCatalogue: string | null = null
+export const getCatalogWarning = () => avertissementCatalogue
+const signaler = (message: string) => { avertissementCatalogue ??= message }
+
+async function listerReleases(repo: string, owner = GITHUB_OWNER): Promise<GitHubRelease[]> {
+  const key = owner + '/' + repo
+  let cached = releaseEnCours.get(key)
+  if (!cached || cached.expires <= Date.now()) {
+    const request = avecCache<GitHubRelease[]>(`releases:${key}`, 5 * 60 * 1000, async () => {
+      const { data } = await octokit.repos.listReleases({ owner, repo, per_page: 30 })
+      return data as GitHubRelease[]
+    }).then(({ data, perime }) => {
+      if (perime) signaler("GitHub n'a pas répondu (limite de requêtes ou réseau) : les versions affichées sont celles du dernier chargement réussi.")
+      return data
+    }, (erreur) => {
+      signaler(estLimiteGitHub(erreur)
+        ? 'Limite de requêtes GitHub atteinte : certaines versions ne sont pas à jour. Un jeton GitHub (paramètres) lève la limite.'
+        : "GitHub n'est pas joignable : certaines versions ne sont pas à jour.")
+      throw erreur
+    })
+    cached = { expires: Date.now() + 300000, request }
+    releaseEnCours.set(key, cached)
+    request.catch(() => { if (releaseEnCours.get(key)?.request === request) releaseEnCours.delete(key) })
+  }
+  return cached.request
+}
 
 /** Fetch release metadata only; experimental installation always needs explicit selection. */
 export async function fetchChannelRelease(repo: string, channel: ReleaseChannel, owner = GITHUB_OWNER): Promise<GitHubRelease | null> {
-  const key = owner + '/' + repo
-  let cached = releaseCache.get(key)
-  if (!cached || cached.expires <= Date.now()) {
-    const request = octokit.paginate(octokit.repos.listReleases, { owner, repo, per_page: 100 }) as Promise<GitHubRelease[]>
-    cached = { expires: Date.now() + 300000, request }
-    releaseCache.set(key, cached)
-    request.catch(() => { if (releaseCache.get(key)?.request === request) releaseCache.delete(key) })
-  }
-  return selectRelease(await cached.request, channel)
+  return selectRelease(await listerReleases(repo, owner), channel)
 }
 
 export async function fetchLatestRelease(repo: string): Promise<GitHubRelease | null> {
-  try {
-    const { data } = await octokit.repos.getLatestRelease({
-      owner: GITHUB_OWNER,
-      repo,
-    })
-    return selectRelease([data as GitHubRelease], 'stable')
-  } catch (error) {
-    // No releases found
-    if ((error as any).status === 404) {
-      return null
-    }
-    console.error(`Error fetching latest release for ${repo}:`, error)
-    throw error
-  }
+  return selectRelease(await listerReleases(repo), 'stable')
 }
 
 /**
@@ -128,9 +139,10 @@ export async function fetchLatestRelease(repo: string): Promise<GitHubRelease | 
  * Falls back to hardcoded KNOWN_APPS if manifest not found
  */
 export async function buildAppCatalog(): Promise<AppInfo[]> {
-  const apps: AppInfo[] = []
-
-  for (const repo of REPOS_TO_SCAN) {
+  avertissementCatalogue = null
+  // Les applications sont traitées en parallèle (les appels sont mis en cache) ; l'ordre de REPOS_TO_SCAN est gardé.
+  const parApp = await Promise.all(REPOS_TO_SCAN.map(async (repo): Promise<AppInfo[]> => {
+    const apps: AppInfo[] = []
     try {
       // Essaye de récupérer le manifest cea-app.json
       const manifest = await fetchCeaAppManifestAuto(GITHUB_OWNER, repo)
@@ -140,11 +152,21 @@ export async function buildAppCatalog(): Promise<AppInfo[]> {
         const appInfo = manifestToAppInfo(manifest, GITHUB_OWNER, repo)
         // A manifest on main can describe an unreleased/dev build. Releases alone
         // decide which installer is offered by default.
-        const stable = await fetchLatestRelease(repo).catch(() => null)
+        // Si les releases sont inaccessibles (limite de l'API GitHub, réseau), la fiche cea-app.json sert de
+        // repli : version et installateur y sont décrits, l'application reste installable.
+        let releasesIndisponibles = false
+        const stable = await fetchLatestRelease(repo).catch(() => { releasesIndisponibles = true; return null })
         const beta = await fetchChannelRelease(repo, 'beta').catch(() => null)
         const asset = stable ? installerAsset(stable) : undefined
-        apps.push({ ...appInfo, betaVersion: availableBetaVersion(beta?.tag_name, stable?.tag_name), latestVersion: stable?.tag_name, downloadUrl: asset?.browser_download_url,
-          latestReleaseDate: stable?.published_at, releaseNotes: stable?.body, fileSize: asset?.size })
+        apps.push({
+          ...appInfo,
+          betaVersion: availableBetaVersion(beta?.tag_name, stable?.tag_name),
+          latestVersion: releasesIndisponibles ? appInfo.latestVersion : stable?.tag_name,
+          downloadUrl: releasesIndisponibles ? appInfo.downloadUrl : asset?.browser_download_url,
+          latestReleaseDate: releasesIndisponibles ? appInfo.latestReleaseDate : stable?.published_at,
+          releaseNotes: releasesIndisponibles ? appInfo.releaseNotes : stable?.body,
+          fileSize: asset?.size,
+        })
         console.log(`✓ Loaded ${repo} from cea-app.json manifest`)
       } else {
         // Fallback: utilise les infos hardcodées + fetch release
@@ -176,6 +198,7 @@ export async function buildAppCatalog(): Promise<AppInfo[]> {
       }
     } catch (error) {
       console.error(`Error processing ${repo}:`, error)
+      signaler(`« ${repo} » n'a pas pu être chargée depuis GitHub : liste incomplète ou versions non à jour.`)
       // Ajoute l'app sans infos de release
       const knownApp = KNOWN_APPS.find(app => app.repo === repo)
       if (knownApp) {
@@ -191,9 +214,10 @@ export async function buildAppCatalog(): Promise<AppInfo[]> {
         })
       }
     }
-  }
+    return apps
+  }))
 
-  return apps
+  return parApp.flat()
 }
 
 /**
