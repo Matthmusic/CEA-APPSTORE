@@ -22,12 +22,11 @@ const REPOS_TO_SCAN = [
   'To-DoX',
   'AUTONUM',
   'RENDEXPRESS',
-  'TONTONKAD',
   'CaneFlow',
   'IMGFLEX',
   'RACKULA',
   'NEXUS',
-  'nodial_release', // nodial (successeur de TONTONKAD) : dépôt public des installeurs et de la fiche cea-app.json
+  'nodial_release', // nodial : dépôt public des installeurs et de la fiche cea-app.json
   'INTERPHONE-CEA', // Interphone CEA : interphone du bureau (surcouche Mumble), fiche cea-app.json + installeurs
   'ocenac_release', // Ocenac : dépôt public des installeurs et de la fiche cea-app.json (code privé)
 ]
@@ -65,14 +64,6 @@ const KNOWN_APPS = [
     category: 'Utilitaires',
     description: "Générateur d'arborescence de dossiers avec exports HTML et texte pour emails",
     shortDescription: "Génération d'arborescence pour copier-coller dans les emails"
-  },
-  {
-    id: 'tontonkad',
-    repo: 'TONTONKAD',
-    name: 'TONTONKAD',
-    category: 'Professionnel',
-    description: 'Simulation et optimisation de fourreaux électriques multitubulaires',
-    shortDescription: 'Dimensionnement de chemins de câbles avec rendu 2D'
   },
   {
     id: 'rackula',

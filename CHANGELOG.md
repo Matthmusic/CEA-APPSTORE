@@ -5,6 +5,11 @@ Toutes les modifications notables de ce projet seront documentées dans ce fichi
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
+## [0.3.7] - 2026-12-23
+
+### Removed
+- TONTONKAD retiré du catalogue : il est remplacé par nodial.
+
 ## [0.3.6] - 2026-12-21
 
 ### Fixed

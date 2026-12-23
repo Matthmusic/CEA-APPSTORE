@@ -20,7 +20,6 @@ const appNameMapping = {
   'smart-todo': 'todox',  // To-DoX s'installe comme "Smart-ToDo"
   'autonum': 'autonum',
   'rendexpress': 'rendexpress',
-  'tontonkad': 'tontonkad',
   'caneflow': 'caneflow',
   'rackula': 'rackula',
   'nexus': 'nexus',
